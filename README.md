@@ -18,9 +18,22 @@ Proyecto IV de Ecuaciones Diferenciales (111010C), Universidad del Valle, 2026-I
 
 ## Ejecutar
 
+Requiere Python 3.10 o posterior; funciona en Windows, macOS y Linux.
+
 ```bash
 pip install -r requirements.txt
 python precesion_perihelio.py
 ```
 
-Tarda alrededor de un minuto y reescribe `verificacion.txt`, `resultados.json` y las figuras.
+Tarda alrededor de un minuto y reescribe `verificacion.txt`, `resultados.json` y las figuras. Con las versiones de `requirements.txt` reproduce exactamente los archivos del repositorio.
+
+El simulador no necesita instalación: basta abrir `simulador.html` en el navegador.
+
+Para compilar el informe se necesita una distribución de LaTeX (TeX Live o MiKTeX):
+
+```bash
+pdflatex informe.tex
+pdflatex informe.tex
+```
+
+La segunda pasada resuelve las referencias cruzadas.
