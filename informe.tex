@@ -1,0 +1,507 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{spanish.ldf}{\usepackage[spanish]{babel}}{%
+\renewcommand{\contentsname}{Contenido}
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Cuadro}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\appendixname}{Apéndice}
+\AtBeginDocument{\renewcommand{\proofname}{Demostración}}}
+\emergencystretch=3em
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs,array,float,enumitem,xcolor,listings}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Precesión del perihelio de Mercurio}
+\fancyhead[R]{\small Ecuaciones Diferenciales 111010C -- 2026 II}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\theoremstyle{plain}
+\newtheorem{teorema}{Teorema}
+\newtheorem{proposicion}{Proposición}
+\newtheorem{lema}{Lema}
+\newtheorem{corolario}{Corolario}
+\theoremstyle{definition}
+\newtheorem{definicion}{Definición}
+\theoremstyle{remark}
+\newtheorem*{observacion}{Observación}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\arcsec}{^{\prime\prime}}
+\lstset{basicstyle=\ttfamily\scriptsize,frame=single,breaklines=true,numbers=left,numberstyle=\tiny,language=Python,columns=fullflexible}
+
+\begin{document}
+
+%================ PORTADA ================
+\begin{titlepage}
+\centering
+\vspace*{0.8cm}
+{\Huge\bfseries Modelado y solución de la ecuación diferencial de la precesión del perihelio}\\[1.6cm]
+{\Large Marlen Zuleydy Cárdenas Benavides\\ Jordy Dimitry Castillo Jordán\\ Juan Esteban Aristizabal Jaramillo\\ Juan José Gordillo Córdoba}\\[0.5cm]
+{\large Grupo 03}\\[2.2cm]
+{\large Universidad del Valle\\ Facultad de Ciencias Naturales y Exactas\\ Departamento de Matemáticas\\[0.3cm]
+Ecuaciones Diferenciales (111010C) -- 2026 II\\ Proyecto IV: Precesión del perihelio\\[0.3cm]
+Prof. Ivonne Rivas Triviño}\\[2.2cm]
+Cali, Colombia\\ 15 de diciembre de 2026
+\end{titlepage}
+
+\begin{abstract}
+\noindent Se estudia la ecuación diferencial $u''+u=GM/L^2+(3GM/c^2)\,u^2$ que gobierna la órbita de un planeta en el campo de Schwarzschild del Sol. Se deduce a partir de la geodésica relativista, se adimensionaliza a $w''=-w+1+\varepsilon w^2$ con un único parámetro $\varepsilon=3GM/(c^2p)$, y se demuestra \emph{analíticamente} la existencia y unicidad local de la solución (Picard--Lindelöf), la solución máxima y una dicotomía completa entre soluciones globales (órbitas acotadas) y soluciones que explotan en $\varphi$ finito. Se resuelve el problema por teoría de perturbaciones (Poincaré--Lindstedt), por análisis cualitativo del plano de fase y de forma exacta mediante integrales elípticas, y se contrasta todo con integración numérica de alta precisión. Para Mercurio se obtiene un avance $\Delta\varphi=5.0188\times10^{-7}$ rad por órbita ($0.1035\arcsec$), es decir $\mathbf{42.98\arcsec}$ por siglo, en acuerdo con el valor aceptado. Cada resultado se verificó simbólica y numéricamente (Sección~\ref{sec:verif}).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%================ 1 ================
+\section{Descripción del problema y del modelo}
+\subsection{Contexto}
+La órbita de un planeta alrededor del Sol, en la mecánica de Newton, es una elipse cerrada con el Sol en un foco: el punto de máximo acercamiento (perihelio) siempre está en la misma dirección. Las observaciones, en cambio, muestran que el perihelio de Mercurio avanza lentamente, trazando una \emph{roseta} (Figura~\ref{fig:esquema}). El avance total observado es de unos $574\arcsec$ por siglo; cerca de $531\arcsec$ se explican por las perturbaciones gravitacionales de los demás planetas y quedaba un exceso de unos $43\arcsec$ por siglo que la mecánica newtoniana no justificaba \cite{clemence,park}. Ya Le~Verrier lo había señalado en 1859 \cite{leverrier}. En 1915 Einstein mostró que la Relatividad General (RG) predice exactamente ese avance \cite{einstein}: fue la primera gran confirmación de la teoría.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig01_esquema.png}
+\caption{(a) Geometría de una elipse kepleriana: foco (Sol), perihelio, afelio, semieje mayor $a$ y semilatus rectum $p=a(1-e^2)$. (b) Con la corrección relativista el perihelio avanza un ángulo $\Delta\varphi$ en cada vuelta; aquí $\varepsilon=0.05$ está \emph{muy exagerado} para que el efecto sea visible (en Mercurio $\varepsilon\approx8\times10^{-8}$).}\label{fig:esquema}
+\end{figure}
+
+\subsection{Modelo y datos}
+Se modela el movimiento plano de una partícula de prueba (el planeta, de masa $\ll M$) en el campo estático y esférico del Sol. El Sol se toma fijo en el origen (pues $m\ll M$). Se desprecian las perturbaciones de otros planetas, el achatamiento solar y el efecto Lense--Thirring; solo se retiene el efecto de la curvatura de Schwarzschild. La ecuación del enunciado, con $u=1/r$ y $\varphi$ el ángulo polar, es
+\begin{equation}\label{eq:modelo}
+\frac{\dd^2u}{\dd\varphi^2}+u=\frac{GM}{L^2}+\frac{3GM}{c^2}\,u^2 ,
+\end{equation}
+donde $L=r^2\dot\varphi$ es el momento angular por unidad de masa. El término $3GMu^2/c^2$ depende de $u^2$, es decir, del inverso del \emph{cuadrado} de la distancia al Sol. Los datos se resumen en el Cuadro~\ref{tab:datos}.
+
+\begin{table}[H]\centering\small
+\caption{Datos del problema y magnitudes derivadas (calculadas con el script del Apéndice~\ref{ap:codigo}).}\label{tab:datos}
+\begin{tabular}{llr}\toprule
+Magnitud & Símbolo & Valor \\ \midrule
+Constante gravitacional & $G$ & $6.67430\times10^{-11}\ \mathrm{m^3kg^{-1}s^{-2}}$ \\
+Masa del Sol & $M$ & $1.98847\times10^{30}$ kg \\
+Velocidad de la luz & $c$ & $2.99792458\times10^{8}$ m/s \\
+Semieje mayor & $a$ & $5.7909\times10^{10}$ m \\
+Excentricidad & $e$ & $0.20563$ \\
+Periodo orbital & $T$ & $87.969$ d $=7.6005\times10^6$ s \\
+Órbitas por siglo & $N$ & $415.20$ \\ \midrule
+Parámetro gravitacional & $GM$ & $1.327165\times10^{20}\ \mathrm{m^3/s^2}$ \\
+Semilatus rectum & $p=a(1-e^2)$ & $5.546039\times10^{10}$ m \\
+Momento angular (por unidad de masa) & $L=\sqrt{GMp}$ & $2.7130\times10^{15}\ \mathrm{m^2/s}$ \\
+Radio de Schwarzschild del Sol & $r_s=2GM/c^2$ & $2953.34$ m \\
+Parámetro relativista (adimensional) & $\varepsilon=3GM/(c^2p)$ & $7.987699\times10^{-8}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Preguntas del proyecto}
+(i) Mostrar analíticamente la existencia y unicidad de la solución (Sección~\ref{sec:exist}); (ii) deducir el modelo (Sección~\ref{sec:deduc}); (iii) resolverlo analítica y cualitativamente para distintos valores de los coeficientes (Sección~\ref{sec:sol}); (iv) graficar e interpretar cada caso (Sección~\ref{sec:res}); (v) responder la pregunta particular: \emph{¿cuánto precesa el perihelio de Mercurio por siglo?} (Sección~\ref{sec:mercurio}).
+
+%================ 2 ================
+\section{Deducción de la ecuación diferencial}\label{sec:deduc}
+\subsection{Caso newtoniano}
+Con el Sol fijo en el origen y un planeta de masa $m\ll M$ en coordenadas polares $(r,\varphi)$, la ley de gravitación es $\mathbf F=-\dfrac{GMm}{r^2}\hat r$ y la aceleración es $\mathbf a=(\ddot r-r\dot\varphi^2)\hat r+(r\ddot\varphi+2\dot r\dot\varphi)\hat\varphi$. Por la segunda ley de Newton ($\mathbf F=m\mathbf a$), componente a componente,
+\[
+\ddot r-r\dot\varphi^2=-\frac{GM}{r^2},\qquad r\ddot\varphi+2\dot r\dot\varphi=0 .
+\]
+Como $\dfrac{\dd}{\dd t}(r^2\dot\varphi)=r(r\ddot\varphi+2\dot r\dot\varphi)=0$, el momento angular específico $L=r^2\dot\varphi$ es constante (exactamente, no solo en un límite). Como $L\neq0$, $\varphi(t)$ es monótona y puede usarse como variable independiente.
+Con $u=1/r$ (y $u\neq0$) y la regla de la cadena, $\dot\varphi=Lu^2$ y
+$\dot r=-\dfrac{u'}{u^2}\,\dot\varphi=-L\,u'$, de donde $\ddot r=-L\,u''\,\dot\varphi=-L^2u^2u''$ (aquí $'=\dd/\dd\varphi$). Sustituyendo,
+\[
+-L^2u^2u''-\frac1u\,L^2u^4=-GMu^2\ \Longrightarrow\ u''+u=\frac{GM}{L^2}\quad\text{(ecuación de Binet).}
+\]
+Esta es la ecuación \eqref{eq:modelo} sin el término $u^2$.
+
+\subsection{Caso relativista}
+En el plano ecuatorial ($\theta=\pi/2$), la métrica de Schwarzschild es
+\[
+\dd s^2=-\Bigl(1-\frac{r_s}{r}\Bigr)c^2\dd t^2+\Bigl(1-\frac{r_s}{r}\Bigr)^{-1}\dd r^2+r^2\dd\varphi^2,\qquad r_s=\frac{2GM}{c^2}.
+\]
+Una partícula masiva sigue una geodésica parametrizada por el tiempo propio $\tau$. Como la métrica no depende de $t$ ni de $\varphi$, se conservan
+\[
+\mathcal E=\Bigl(1-\frac{r_s}{r}\Bigr)\frac{\dd t}{\dd\tau},\qquad L=r^2\frac{\dd\varphi}{\dd\tau},
+\]
+y la normalización $g_{\mu\nu}\dot x^\mu\dot x^\nu=-c^2$ da la ecuación de energía
+\begin{equation}\label{eq:energiaGR}
+\dot r^{\,2}+\Bigl(1-\frac{r_s}{r}\Bigr)\Bigl(c^2+\frac{L^2}{r^2}\Bigr)=c^2\mathcal E^2 .
+\end{equation}
+Con $u=1/r$ se tiene $\dot r=-Lu'$ (como antes), luego
+\[
+u'^2+(1-r_su)\Bigl(\frac{c^2}{L^2}+u^2\Bigr)=\frac{c^2\mathcal E^2}{L^2}.
+\]
+Derivando respecto de $\varphi$ y dividiendo por $2u'$:
+\[
+u''-\frac{r_s}{2}\Bigl(\frac{c^2}{L^2}+u^2\Bigr)+u(1-r_su)=0
+\ \Longrightarrow\ u''+u=\frac{r_sc^2}{2L^2}+\frac32\,r_s\,u^2 .
+\]
+Como $r_s=2GM/c^2$, resulta exactamente \eqref{eq:modelo}. (La división por $u'$ solo es necesaria para pasar de la integral primera a la ecuación de segundo orden; la ecuación obtenida es la de Euler--Lagrange de la geodésica y vale también donde $u'=0$.) El término $3GMu^2/c^2$ es la corrección relativista; su cociente con el término newtoniano es $3L^2u^2/c^2$, es decir, $3(v_\varphi/c)^2\sim10^{-7}$ para Mercurio.
+
+\subsection{Forma adimensional}
+Sea $p=L^2/GM$ (para la elipse newtoniana, $p=a(1-e^2)$) y definamos
+\begin{equation}\label{eq:adim}
+w=p\,u=\frac pr,\qquad \varepsilon=\frac{3GM}{c^2p}=\frac32\,\frac{r_s}{p}.
+\end{equation}
+La ecuación \eqref{eq:modelo} se convierte en
+\begin{equation}\label{eq:w}
+\boxed{\,w''=-w+1+\varepsilon w^2\,}\qquad (\varepsilon>0),
+\end{equation}
+con \emph{un solo parámetro} $\varepsilon$. El perihelio ($r$ mínimo) corresponde a un máximo de $w$; tomamos como dato inicial
+\begin{equation}\label{eq:ci}
+w(0)=1+e,\qquad w'(0)=0 .
+\end{equation}
+Escribiendo $y=(w,v)$ con $v=w'$, el problema es el sistema autónomo
+\begin{equation}\label{eq:sistema}
+y'=F(y),\quad F(w,v)=(v,\,-w+1+\varepsilon w^2),\quad y(0)=y_0=(1+e,0).
+\end{equation}
+
+\paragraph{Relación con las variables dimensionales.} En términos de $u$ y $v=\dd u/\dd\varphi$ el sistema es $u'=v$, $v'=-u+\dfrac{GM}{L^2}+\dfrac{3GM}{c^2}u^2$. Con $\tilde u=uL^2/GM$ se obtiene $\tilde u''+\tilde u=1+\varepsilon\tilde u^2$, donde $\varepsilon=\dfrac{3G^2M^2}{c^2L^2}$; $\tilde u$ es la variable $w$ de \eqref{eq:adim}. Para Mercurio, $\varepsilon\approx7.99\times10^{-8}$.
+
+\subsection{Integral primera y potencial efectivo}
+Multiplicando \eqref{eq:w} por $2w'$ e integrando,
+\begin{equation}\label{eq:integral}
+E(w,v)=v^2+V(w)\ \text{es constante},\qquad V(w)=w^2-2w-\tfrac{2\varepsilon}{3}w^3 .
+\end{equation}
+Los equilibrios satisfacen $V'(w)=0$, es decir $\varepsilon w^2-w+1=0$:
+\begin{equation}\label{eq:equilibrios}
+w_\mp=\frac{1\mp\sqrt{1-4\varepsilon}}{2\varepsilon}\quad(\text{reales si }\varepsilon\le\tfrac14).
+\end{equation}
+
+%================ 3 ================
+\section{Existencia y unicidad de la solución}\label{sec:exist}
+Este es el objetivo central del proyecto. Se trabaja con la norma $\|(w,v)\|_\infty=\max\{|w|,|v|\}$.
+
+\subsection{Existencia y unicidad local}
+\textbf{Planteamiento dimensional.} Con $u'=v$ el sistema es $X'=F(u,v)=\bigl(v,\,-u+\tfrac{GM}{L^2}+\tfrac{3GM}{c^2}u^2\bigr)$, $X(0)=(u_0,v_0)$. $F$ es continua en todo $\R^2$ (autónoma) y su jacobiano
+\[
+\frac{\partial F}{\partial(u,v)}=\begin{pmatrix}0&1\\-1+\frac{6GM}{c^2}u&0\end{pmatrix}
+\]
+es continuo, luego $F$ es localmente Lipschitz y el teorema siguiente garantiza una única solución en un entorno de $\varphi=0$. Para cuantificar el entorno conviene usar la forma adimensional $y=(w,v)$ de \eqref{eq:sistema}, donde las cotas no dependen de la escala $A=GM/L^2\sim10^{-11}\ \mathrm{m^{-1}}$ (en variables dimensionales basta tomar $b=A/2$ y se obtienen las mismas constantes $K=0.7056\,A$, $\Lambda=1$ y $h\approx0.71$).
+
+\begin{teorema}[Picard--Lindelöf]\label{thm:pl}
+Sea $F:\R^2\to\R^2$ continua y sea $R=\{(\varphi,y):|\varphi|\le a,\ \|y-y_0\|\le b\}$. Si $F$ es Lipschitz en $y$ en $R$ con constante $\Lambda$ y $K=\sup_R\|F\|$, entonces el problema $y'=F(y)$, $y(0)=y_0$ tiene una única solución $C^1$ en $[-h,h]$, con $h=\min\{a,b/K\}$.
+\end{teorema}
+
+\begin{proposicion}[Hipótesis satisfechas]\label{prop:hip}
+$F$ en \eqref{eq:sistema} es polinomial, luego $C^\infty$. En la caja $B=\{|w-w_0|\le b,\ |v|\le b\}$ es Lipschitz con $\Lambda=\max\{1,\sup_B|-1+2\varepsilon w|\}$ y está acotada por $K=\max\{b,\ \sup_B|-w+1+\varepsilon w^2|\}$. No es globalmente Lipschitz.
+\end{proposicion}
+\begin{proof}
+Para $y_1=(w_1,v_1)$, $y_2=(w_2,v_2)$: $F(y_1)-F(y_2)=\bigl(v_1-v_2,\ (w_1-w_2)(-1+\varepsilon(w_1+w_2))\bigr)$. Por tanto $\|F(y_1)-F(y_2)\|_\infty\le\max\{1,\sup|{-1}+\varepsilon(w_1+w_2)|\}\,\|y_1-y_2\|_\infty$, y en $B$ se tiene $|{-1}+\varepsilon(w_1+w_2)|\le\sup_B|{-1}+2\varepsilon w|$. Con $v_1=v_2=0$ el cociente $\|F(y_1)-F(y_2)\|/\|y_1-y_2\|=|{-1}+\varepsilon(w_1+w_2)|$ no está acotado cuando $w_1,w_2\to\infty$; no hay constante global.
+\end{proof}
+
+\begin{proof}[Demostración del Teorema~\ref{thm:pl}]
+Sea $X=\{y\in C([-h,h];\R^2):\|y(\varphi)-y_0\|\le b\}$, completo con la norma del supremo, y $(Ty)(\varphi)=y_0+\int_0^\varphi F(y(s))\,\dd s$. Un punto fijo de $T$ es una solución. (i) $T(X)\subset X$: $\|Ty(\varphi)-y_0\|\le K|\varphi|\le Kh\le b$. (ii) Con la norma ponderada $\|y\|_\kappa=\max_{|\varphi|\le h}e^{-\kappa|\varphi|}\|y(\varphi)\|$ y $\kappa=2\Lambda$,
+\[
+\|Ty_1(\varphi)-Ty_2(\varphi)\|\le\Lambda\int_0^{|\varphi|}e^{\kappa s}\|y_1-y_2\|_\kappa\,\dd s\le\frac\Lambda\kappa e^{\kappa|\varphi|}\|y_1-y_2\|_\kappa,
+\]
+es decir, $\|Ty_1-Ty_2\|_\kappa\le\tfrac12\|y_1-y_2\|_\kappa$. Por el teorema del punto fijo de Banach existe un único punto fijo, y es el límite de las iteraciones de Picard $y_{n+1}=Ty_n$, $y_0\equiv y_0$. La unicidad frente a \emph{cualquier} otra solución se sigue del Lema~\ref{lem:gronwall}.
+\end{proof}
+
+\begin{corolario}[Cota de las iteraciones]\label{cor:picard}
+$\|y_n-y\|_\infty\le\dfrac K\Lambda\dfrac{(\Lambda h)^{n+1}}{(n+1)!}$ en $[-h,h]$; la convergencia es más que geométrica.
+\end{corolario}
+
+\textbf{Notación.} Para no confundir con la masa $M$ del Sol ni con el momento angular $L$, la cota de $F$ se denota $K$ y la constante de Lipschitz $\Lambda$.
+
+\textbf{Aplicación numérica.} Para Mercurio, $w_0=1.20563$, con $a=1$ y $b=\tfrac12$: $K=0.70563$, $\Lambda=1$ (pues $2\varepsilon w\approx10^{-7}$) y $h=\min\{1,0.5/0.70563\}=0.7086$. Para visualizar la convergencia de Picard con una no linealidad apreciable se usó $\varepsilon=0.1$, $e=0.5$ ($K=0.6$, $\Lambda=1$, $h=0.8333$): el error medido y la cota del Corolario~\ref{cor:picard} aparecen en la Figura~\ref{fig:picard}(a); la cota se cumple en las 13 iteraciones calculadas (el error baja de $0.21$ a $5\times10^{-13}$).
+
+\begin{lema}[Gronwall]\label{lem:gronwall}
+Si $u\ge0$ es continua y $u(\varphi)\le\delta+\Lambda\int_0^{\varphi}u\,\dd s$, entonces $u(\varphi)\le\delta e^{\Lambda\varphi}$. En consecuencia, dos soluciones $y_1,y_2$ que permanecen en una región donde $F$ es $\Lambda$-Lipschitz satisfacen $\|y_1(\varphi)-y_2(\varphi)\|\le\|y_1(0)-y_2(0)\|e^{\Lambda|\varphi|}$.
+\end{lema}
+Esto da la \textbf{unicidad} ($\delta=0$) y la \textbf{dependencia continua} de los datos: el problema está bien planteado en el sentido de Hadamard. En la Figura~\ref{fig:picard}(b) ($\varepsilon=0.2$, $\delta_0=10^{-6}$) la cota se verifica con holgura; el sistema es conservativo y la separación real no crece exponencialmente (la cota es pesimista).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig09_picard_gronwall.png}
+\caption{(a) Iteraciones de Picard frente a la cota teórica. (b) Dependencia continua: distancia entre dos soluciones con datos iniciales a $10^{-6}$ y cota de Gronwall.}\label{fig:picard}
+\end{figure}
+
+\subsection{Solución máxima y explosión en tiempo finito}
+\begin{teorema}[Solución máxima]\label{thm:max}
+Para todo $y_0\in\R^2$ existe una única solución maximal $y:(\varphi_-,\varphi_+)\to\R^2$. Si $\varphi_+<\infty$, entonces $\|y(\varphi)\|\to\infty$ cuando $\varphi\to\varphi_+$ (análogo para $\varphi_-$).
+\end{teorema}
+Es la alternativa de explosión: como $F$ está definida en todo $\R^2$, una solución solo puede dejar de existir escapando al infinito. Como $F$ es cuadrática, esto \emph{sí ocurre} para ciertos datos: físicamente, el planeta cae al centro ($r\to0$, atravesando $r=r_s$) en un ángulo $\varphi$ finito.
+
+\begin{teorema}[Dicotomía: órbitas globales y caída]\label{thm:dico}
+Sea $E_0=E(y_0)$ y $0<\varepsilon<\tfrac14$, con $w_-<w_+$ los equilibrios \eqref{eq:equilibrios}. La solución es global en ambos sentidos ($\varphi_\pm=\pm\infty$) \emph{si y solo si}
+\begin{equation}\label{eq:criterio}
+w_0\le w_+\quad\text{y}\quad E_0\le V(w_+).
+\end{equation}
+En tal caso es acotada. En cualquier otro caso explota en $\varphi$ finito en al menos un sentido. Si $\varepsilon>\tfrac14$ toda solución explota en ambos sentidos.
+\end{teorema}
+\begin{proof}
+\emph{Forma de $V$.} $V'(w)=-2\varepsilon(w-w_-)(w-w_+)$: $V$ decrece en $(-\infty,w_-)$, crece en $(w_-,w_+)$ y decrece en $(w_+,\infty)$; $V\to+\infty$ si $w\to-\infty$ y $V\to-\infty$ si $w\to+\infty$. Como $V(w)-V(w_+)=-\tfrac{2\varepsilon}{3}(w-w_+)^2(w-w_L)$, con $w_L=\tfrac{3}{2\varepsilon}-2w_+<w_-$ (comparando coeficientes de $w^2$), el nivel $V(w_+)$ se alcanza en $w_L$ y en $w_+$ (doble).
+
+\emph{(Suficiencia.)} Si se cumple \eqref{eq:criterio}, la conservación de $E$ da $V(w(\varphi))\le E_0\le V(w_+)$ en todo instante. El conjunto $\mathcal S=\{w\le w_+:\ V(w)\le E_0\}$ es un intervalo compacto $[r_1,r_2]\ni w_0$ (por la forma de $V$). Si $E_0<V(w_+)$, la solución no puede alcanzar $w_+$ (allí $V=V(w_+)>E_0$) y por continuidad permanece en $[r_1,r_2]$. Si $E_0=V(w_+)$ y $w_0<w_+$, $w_+$ es un equilibrio y, por la unicidad del Teorema~\ref{thm:pl}, ninguna otra solución puede alcanzarlo en tiempo finito; también permanece en $[r_1,w_+)$. En ambos casos $w$ está acotada y $|v|\le\sqrt{E_0-\min V}$: la solución es acotada y, por el Teorema~\ref{thm:max}, global.
+
+\emph{(Necesidad.)} Estimación de explosión: si $w_1>w_+$, $w'(\varphi_1)>0$, entonces $w''=\varepsilon(w-w_-)(w-w_+)>0$ mientras $w>w_+$, luego $w'>0$ y $w$ crece; de $w'^2=E_0-V(w)=E_0-w^2+2w+\tfrac{2\varepsilon}{3}w^3\ge\tfrac\varepsilon3w^3$ para $w$ grande se obtiene $w'\ge\sqrt{\varepsilon/3}\,w^{3/2}$ y
+\[
+\varphi_+-\varphi_1\le\int_{w_1}^\infty\frac{\dd w}{\sqrt{\varepsilon/3}\,w^{3/2}}=\frac{2}{\sqrt{\varepsilon/3}\,\sqrt{w_1}}<\infty .
+\]
+Ahora, si \eqref{eq:criterio} falla: (a) $w_0>w_+$: si $v_0>0$ hay explosión hacia adelante; si $v_0<0$ la solución baja, o se detiene en un punto de retorno $w_r>w_+$ y rebota hacia la derecha (explota), o (si $E_0>V(w_+)$) cruza $w_+$, rebota en $w_l$ y regresa cruzando $w_+$ con $v>0$; en el caso límite $E_0=V(w_+)$ se acerca asintóticamente a la silla pero por reversibilidad $\varphi\to-\varphi,\ v\to-v$ explota hacia atrás. (b) $w_0\le w_+$ y $E_0>V(w_+)$: entonces $v^2\ge E_0-V(w_+)>0$ en $[w_0,w_+]$, la solución tiene $|v|$ acotada inferiormente y llega a $w_+$ con $v>0$ en tiempo finito (tras rebotar en $w_l$ si iba hacia la izquierda), y explota por la estimación anterior. 
+Si $\varepsilon>\tfrac14$: $w''=\varepsilon w^2-w+1\ge1-\tfrac1{4\varepsilon}=:c_0>0$, luego $w$ es estrictamente convexa, $w'$ crece al menos como $c_0\varphi$ y $w\to\infty$ hacia ambos sentidos; la estimación anterior da explosión en tiempo finito.
+\end{proof}
+
+\begin{observacion}
+La igualdad $E_0=V(w_+)$ con $w_0<w_+$ corresponde a la órbita homoclínica que tiende asintóticamente a la órbita circular inestable ($r\approx3GM/c^2$), el análogo relativista de las órbitas de ``zoom--whirl''.
+\end{observacion}
+
+\begin{corolario}[Existencia y unicidad para Mercurio]\label{cor:merc}
+Con $\varepsilon=7.99\times10^{-8}\ll\tfrac14$, $w_+=1.2519\times10^7$ (es decir, $r=p/w_+=4430$ m $=3GM/c^2$) y $w_0=1.20563\le w_+$, $E_0=V(w_0)=-0.9577<V(w_+)$: el problema \eqref{eq:sistema}--\eqref{eq:ci} tiene \textbf{una única solución, definida para todo $\varphi\in\R$ y acotada}. La órbita de Mercurio está bien determinada por $(p,e,\varepsilon)$.
+\end{corolario}
+
+\textbf{Verificación numérica del criterio.} Para una malla de $902$ pares $(\varepsilon,e)$ (excluyendo $22$ a menos del $4\%$ de la frontera) se integró numéricamente hasta $\varphi=400$ y se comparó explosión/no explosión con el criterio \eqref{eq:criterio}: \textbf{902 coincidencias, 0 discrepancias} (Figura~\ref{fig:exist}a). Con el dato inicial \eqref{eq:ci}, la región de órbitas globales está limitada por $w_L(\varepsilon)<1+e<w_+(\varepsilon)$; para $\varepsilon>\varepsilon^\ast=0.23205$ (donde $w_L=1$) incluso una órbita casi circular de radio $p$ se precipita, y para $\varepsilon\ge\tfrac14$ (el límite ISCO, $r=6GM/c^2$, $L=2\sqrt3\,GM/c$) todas lo hacen.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig05_existencia.png}
+\caption{(a) Mapa de existencia global en el plano $(\varepsilon,e)$: verde, solución acotada; rojo, explosión en $\varphi$ finito. Los símbolos son resultados numéricos. (b) Tres destinos: una órbita acotada muy relativista y dos caídas; la estrella marca $r=r_s$.}\label{fig:exist}
+\end{figure}
+
+%================ 4 ================
+\section{Solución de la ecuación}\label{sec:sol}
+\subsection{Caso newtoniano ($\varepsilon=0$)}
+La ecuación $w''+w=1$ es lineal, de segundo orden, no homogénea y de coeficientes constantes; su solución general es $w=w_h+w_p$.
+
+\emph{Parte homogénea.} Se propone $w_h=e^{m\varphi}$: $e^{m\varphi}(m^2+1)=0$, y como $e^{m\varphi}\ne0$, $m^2+1=0$, es decir $m=\pm i$ (raíces complejas con parte real $0$ y parte imaginaria $1$). Entonces $w_h=A\cos\varphi+B\sin\varphi$.
+
+\emph{Parte particular.} El forzamiento es constante, así que se propone $w_p=C$ (coeficientes indeterminados): $0+C=1$, luego $w_p=1$ (en variables dimensionales, $u_p=GM/L^2$).
+
+\emph{Condiciones iniciales.} Se exige que el perihelio (distancia mínima, es decir, $w$ máximo) esté en $\varphi=0$: $w'(0)=B=0$ y $w(0)=1+A=1+e$, con lo que $A=e$. La condición $e>0$ hace $w''(0)=-e<0$ (máximo) y $0\le e<1$ garantiza una órbita ligada:
+\[
+w=1+e\cos\varphi\quad\Longleftrightarrow\quad r(\varphi)=\frac{p}{1+e\cos\varphi},\quad p=\frac{L^2}{GM}.
+\]
+\emph{La órbita es cerrada.} Como $\cos(\varphi+2\pi)=\cos\varphi\cos2\pi-\sin\varphi\sin2\pi=\cos\varphi$,
+\[
+r(\varphi+2\pi)=\frac{p}{1+e\cos(\varphi+2\pi)}=\frac{p}{1+e\cos\varphi}=r(\varphi)\quad\forall\varphi ,
+\]
+es decir, $r$ es periódica de periodo $2\pi$: el planeta vuelve a la misma posición tras cada vuelta y el perihelio no se mueve. La causa es que la frecuencia radial ($=1$) coincide con la angular: es la ``simetría oculta'' del potencial $1/r$ (conservación del vector de Laplace--Runge--Lenz). El término $u^2$ rompe esa coincidencia.
+
+\subsection{Teoría de perturbaciones}
+Sea $\varepsilon\ll1$. El desarrollo regular $w=w_0+\varepsilon w_1+\dots$ (en la notación $\tilde u=\tilde u_0+\varepsilon\tilde u_1$) da $\tilde u_0=w_0=1+e\cos\varphi$ y, como $e^2\cos^2\varphi=\tfrac{e^2}{2}+\tfrac{e^2}{2}\cos2\varphi$,
+\[
+w_1''+w_1=w_0^2=1+\tfrac{e^2}{2}+2e\cos\varphi+\tfrac{e^2}{2}\cos2\varphi .
+\]
+El término $2e\cos\varphi$ es \emph{resonante} con la parte homogénea y produce el término secular $e\,\varphi\sin\varphi$:
+\[
+w_1=(1+\tfrac{e^2}{2})+e\,\varphi\sin\varphi-\tfrac{e^2}{6}\cos2\varphi-(1+\tfrac{e^2}{3})\cos\varphi ,
+\]
+(la última constante impone $w_1(0)=0$, $w_1'(0)=0$). Esta aproximación deja de ser válida cuando $\varepsilon\varphi\sim1$ (línea roja de la Figura~\ref{fig:pert}). Se corrige con el método de \textbf{Poincaré--Lindstedt}: se reescala $\tau=\omega\varphi$, $\omega=1+\varepsilon\omega_1+\dots$. A orden $\varepsilon$:
+\[
+w_1''+w_1=1+\tfrac{e^2}{2}+2e(1+\omega_1)\cos\tau+\tfrac{e^2}{2}\cos2\tau ,
+\]
+y la eliminación del término resonante exige $\omega_1=-1$. Resulta
+\begin{equation}\label{eq:PL}
+w(\varphi)=1+e\cos\tau+\varepsilon\Bigl[(1+\tfrac{e^2}{2})-\tfrac{e^2}{6}\cos2\tau-(1+\tfrac{e^2}{3})\cos\tau\Bigr]+O(\varepsilon^2),\quad \tau=(1-\varepsilon)\varphi .
+\end{equation}
+Los perihelios (máximos de $w$) ocurren en $\tau=2\pi k$, es decir $\varphi_k=2\pi k/(1-\varepsilon)$. El avance por órbita es
+\begin{equation}\label{eq:dphi}
+\boxed{\ \Delta\varphi=\frac{2\pi}{1-\varepsilon}-2\pi\simeq2\pi\varepsilon=\frac{6\pi GM}{c^2\,a(1-e^2)}=\frac{24\pi^3a^2}{T^2c^2(1-e^2)}\ }
+\end{equation}
+(la última igualdad usa la tercera ley de Kepler, $GM=4\pi^2a^3/T^2$).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig03_perturbativa.png}
+\caption{Solución perturbativa frente a la numérica ($\varepsilon=0.02$, $e=0.3$). (a) El desarrollo regular se separa por el término secular; Poincaré--Lindstedt sigue a la numérica. (b) Error en $[0,1/\varepsilon]$. (c) Error máximo en $[0,1/\varepsilon]$: P--L $\propto\varepsilon$; el regular es $O(1)$.}\label{fig:pert}
+\end{figure}
+
+\subsection{Análisis cualitativo del plano de fase}
+El sistema \eqref{eq:sistema} tiene los equilibrios $(w_\mp,0)$ (órbitas circulares). El jacobiano es $DF=\begin{pmatrix}0&1\\-1+2\varepsilon w&0\end{pmatrix}$, con valores propios $\lambda^2=-1+2\varepsilon w$. Como $2\varepsilon w_\mp=1\mp\sqrt{1-4\varepsilon}$:
+\[
+\lambda^2(w_-)=-\sqrt{1-4\varepsilon}<0\ \ (\text{centro}),\qquad \lambda^2(w_+)=+\sqrt{1-4\varepsilon}>0\ \ (\text{silla}).
+\]
+El centro es no lineal (no solo lineal), pues $E$ tiene un mínimo estricto en $(w_-,0)$ y sus curvas de nivel cercanas son cerradas. La frecuencia de las pequeñas oscilaciones radiales es
+\[
+\omega=(1-4\varepsilon)^{1/4}\approx1-\varepsilon-\tfrac32\varepsilon^2,
+\]
+y el avance de una órbita casi circular, $\Delta\varphi_{\mathrm{circ}}=2\pi(1/\omega-1)=2\pi(\varepsilon+\tfrac52\varepsilon^2+\dots)$, concuerda a primer orden con \eqref{eq:dphi}. La silla $w_+$ corresponde a la órbita circular inestable ($r\simeq3GM/c^2$ para $L$ grande); en $\varepsilon=\tfrac14$ ambos equilibrios se fusionan (órbita circular estable más interna, $r=6GM/c^2$). La Figura~\ref{fig:fase} muestra el potencial efectivo y el retrato de fase: dentro del lazo de la separatriz las órbitas están acotadas (rosetas); fuera, caen.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig04_fase.png}
+\caption{(a) Potencial $V(w)$ para $\varepsilon=0.1$ con tres datos iniciales $w(0)=1+e$. (b) Retrato de fase; la curva roja es la separatriz. El semiplano $w<0$ no tiene sentido físico.}\label{fig:fase}
+\end{figure}
+
+\subsection{Solución exacta por cuadraturas}
+De \eqref{eq:integral}, $w'^2=P(w)=C+2w-w^2+\tfrac{2\varepsilon}{3}w^3=\tfrac{2\varepsilon}{3}(w-r_1)(w-r_2)(w-r_3)$ con $r_1<r_2<r_3$ reales y $P>0$ en $(r_1,r_2)$ (aquí $r_2=1+e$ es el perihelio si $e>\varepsilon$ aproximadamente). El ángulo entre dos pasos consecutivos por el perihelio es $\Phi=2\int_{r_1}^{r_2}\dd w/\sqrt{P}$. La sustitución $w=r_1+(r_2-r_1)\sin^2\theta$ da
+\begin{equation}\label{eq:elipt}
+\Phi=\frac{4\,K(m)}{\sqrt{\tfrac{2\varepsilon}{3}(r_3-r_1)}},\qquad m=\frac{r_2-r_1}{r_3-r_1},\qquad \Delta\varphi=\Phi-2\pi,
+\end{equation}
+donde $K$ es la integral elíptica completa de primera especie. Para $\varepsilon\to0$, $m\to0$, $K\to\pi/2$ y $\Phi\to2\pi$, como debe ser. Esta es la solución \emph{exacta} del avance del perihelio para cualquier $(\varepsilon,e)$ y nos sirve de referencia para validar las demás.
+
+\subsection{Casos estudiados}
+El Cuadro~\ref{tab:casos} reúne los casos considerados. El parámetro $\varepsilon$ se varió reduciendo artificialmente la velocidad de la luz ($c_{\mathrm{ef}}=c\sqrt{\varepsilon_M/\varepsilon}$, con $\varepsilon_M=7.99\times10^{-8}$) para hacer visible el efecto.
+
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{6pt}\caption{Casos y resultados. $\Delta\varphi$ exacto: integral elíptica \eqref{eq:elipt}; ``1er orden'': $2\pi\varepsilon$.}\label{tab:casos}
+\begin{tabular}{@{}clcccl@{}}\toprule
+Caso & $(\varepsilon,\ e)$ & $c_{\mathrm{ef}}$ & $\Delta\varphi$ exacto & 1er orden & Destino \\ \midrule
+1 & $(0,\ 0.2056)$ Newton & $\infty$ & $0$ & $0$ & elipse cerrada \\
+2 & $(8\!\times\!10^{-8},\ 0.2056)$ Mercurio & $c$ & $5.0188\!\times\!10^{-7}$ rad & $5.0188\!\times\!10^{-7}$ & roseta lentísima \\
+3 & $(0.02,\ 0.2056)$ & 599 km/s & $0.1324$ rad $=7.59^\circ$ & $0.1257$ & roseta visible \\
+4 & $(0.08,\ 0.5)$ & 300 km/s & $0.6403$ rad $=36.7^\circ$ & $0.5027$ & roseta fuerte \\
+5 & $(0.2,\ 0.3)$ & 190 km/s & $3.1178$ rad $=178.6^\circ$ & $1.2566$ & casi $\pi$ por vuelta \\
+6 & $(0.24,\ 0.1)$ & -- & -- & -- & caída ($w_0<w_L=1.25$) \\
+7 & $(0.30,\ 0.2)$ & -- & -- & -- & caída ($\varepsilon>\tfrac14$) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+%================ 5 ================
+\section{Resultados numéricos, gráficas y su interpretación}\label{sec:res}
+Todas las integraciones usan el método de Dormand--Prince de orden 8 (DOP853) con tolerancias $10^{-12}$--$10^{-13}$; los perihelios se localizan como ceros de $w'$ (cambio de $+$ a $-$) sobre la solución densa. Además se programó un Runge--Kutta clásico de orden 4 propio (Apéndice~\ref{ap:codigo}).
+
+Las tres gráficas del plan de trabajo son: \textbf{Gráfica 1} (órbita newtoniana cerrada, Figura~\ref{fig:orbitas}a), \textbf{Gráfica 2} (roseta relativista, Figuras~\ref{fig:esquema}b y \ref{fig:orbitas}b,c) y \textbf{Gráfica 3} ($u(\varphi)$ con los máximos desplazándose, Figura~\ref{fig:maximos}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig02_orbitas.png}
+\caption{Órbitas en el plano para tres valores de $\varepsilon$ (color: número de vueltas; puntos rojos: perihelios). (a) Caso 1; (b) caso 3; (c) caso 4.}\label{fig:orbitas}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig11_maximos.png}
+\caption{$w=p/r=u\,L^2/GM$ frente a $\varphi$ ($\varepsilon=0.06$, $e=0.4$, exagerado). Con Newton los máximos (perihelios) caen exactamente en $\varphi=2\pi k$; con el término relativista el $k$-ésimo máximo ocurre en $\varphi_k=2\pi k/(1-\varepsilon)$, es decir, $\Delta\varphi_k=\varphi_k-2\pi k\simeq k\,\Delta\varphi$ tras $k$ vueltas.}\label{fig:maximos}
+\end{figure}
+\textbf{Interpretación física (Figura~\ref{fig:maximos}).} La frecuencia radial $\omega=1-\varepsilon$ es menor que la angular ($=1$): el planeta necesita un ángulo $2\pi/(1-\varepsilon)>2\pi$ para completar un ciclo de $r$. Cuando ya recorrió $2\pi$, todavía no ha vuelto al máximo acercamiento; llega a él algo más tarde y el perihelio ha avanzado $\Delta\varphi$. Esa diferencia entre frecuencia radial y orbital es la que dibuja la roseta.
+
+\textbf{Caso 1 (Newton).} Todas las vueltas se superponen: la elipse es cerrada, el perihelio no se mueve. \textbf{Caso 3.} Cada vuelta gira el eje mayor unos $7.6^\circ$ (Fig.~\ref{fig:orbitas}b); tras unas 47 órbitas el perihelio completa una vuelta ($2\pi/0.1324$). \textbf{Caso 4.} El efecto es tan grande que la órbita parece una roseta de pétalos (Fig.~\ref{fig:orbitas}c). Interpretación: cuanto más cerca esté el planeta del radio de Schwarzschild ($\varepsilon$ grande), más ``se enrolla'' la órbita.
+
+\textbf{Casos 5--7 y la Figura~\ref{fig:exist}b.} Con $\varepsilon=0.2$ ($c_{\mathrm{ef}}=190$ km/s) la órbita sigue acotada pero el perihelio avanza casi $180^\circ$ por vuelta. Con $\varepsilon=0.24$ y $e=0.1$ el planeta, soltado en $r=p/1.1$ con velocidad radial nula, tiene energía por encima de la barrera y cae a $r_s$ en pocos radianes; con $\varepsilon=0.30$ no existe ninguna órbita circular y cae siempre. Estas son las soluciones que explotan en $\varphi$ finito del Teorema~\ref{thm:dico}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{figuras/fig06_acumulada.png}
+\caption{Mercurio: avance acumulado del perihelio frente al número de órbitas; la integración numérica (415 órbitas) coincide con la recta teórica y llega a $\approx42.98\arcsec$ en 415.20 órbitas (un siglo).}\label{fig:acum}
+\end{figure}
+
+\textbf{Mercurio (caso 2).} El avance es lineal en el número de órbitas (Fig.~\ref{fig:acum}): $0.1035\arcsec$ por vuelta, invisible en una sola órbita pero acumulativo. La integración de 415 órbitas da $42.961\arcsec$ y, escalada a $N=415.20$, $42.9818\arcsec$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig07_dependencias.png}
+\caption{(a) El avance por siglo crece como $1/(1-e^2)$; los círculos son la solución elíptica exacta y los cuadrados la integración numérica. (b) Dependencia del semieje: tras multiplicar por $(1-e^2)$ los planetas caen sobre la ley $a^{-5/2}$ (un factor $a^{-1}$ por la fórmula y $a^{-3/2}$ por el número de órbitas por siglo).}\label{fig:dep}
+\end{figure}
+
+\textbf{Dependencia con $e$ y $a$ (Figura~\ref{fig:dep}).} Las órbitas más excéntricas precesan más porque pasan más cerca del Sol (menor $p$). Para otros cuerpos con la misma fórmula (período de Kepler): Venus $8.625\arcsec$/siglo, Tierra $3.839\arcsec$, Marte $1.351\arcsec$ y el asteroide Ícaro ($e=0.83$) $10.06\arcsec$; los de Venus y la Tierra concuerdan con los valores teóricos publicados ($8.6247\arcsec$ y $3.8387\arcsec$, \cite{weakfield}).
+
+%================ 6 ================
+\section{Pregunta particular: ¿cuánto precesa Mercurio por siglo?}\label{sec:mercurio}
+\textbf{Paso 1.} $GM=G\,M_\odot=1.327165\times10^{20}\ \mathrm{m^3/s^2}$; $p=a(1-e^2)=5.7909\times10^{10}(1-0.20563^2)=5.546039\times10^{10}$ m.
+
+\textbf{Paso 2.} $\varepsilon=\dfrac{3GM}{c^2p}=\dfrac{3(1.327165\times10^{20})}{(8.987552\times10^{16})(5.546039\times10^{10})}=7.9877\times10^{-8}$.
+
+\textbf{Paso 3.} $\Delta\varphi=2\pi\varepsilon=5.0188\times10^{-7}$ rad por órbita $=5.0188\times10^{-7}\cdot206265=0.10352\arcsec$.
+
+\textbf{Paso 4.} Por siglo: $415.20\times0.10352\arcsec=\mathbf{42.98\arcsec}$.
+
+El resultado se obtuvo de cinco formas independientes (Cuadro~\ref{tab:merc}); todas coinciden en $42.98\arcsec$.
+
+\begin{table}[H]\centering\small
+\caption{Avance relativista del perihelio de Mercurio.}\label{tab:merc}
+\begin{tabular}{lccc}\toprule
+Método & $\Delta\varphi$ por órbita [rad] & [$\arcsec$/órbita] & [$\arcsec$/siglo] \\ \midrule
+Primer orden $6\pi GM/(c^2p)$ & $5.018819\times10^{-7}$ & $0.103521$ & $42.9817$ \\
+Poincaré--Lindstedt $2\pi/(1-\varepsilon)-2\pi$ & $5.018819\times10^{-7}$ & $0.103521$ & $42.9817$ \\
+Exacta (integral elíptica) & $5.018820\times10^{-7}$ & $0.103521$ & $42.9818$ \\
+Numérica DOP853 (415 órbitas) & $5.018821\times10^{-7}$ & $0.103521$ & $42.9818$ \\
+Fórmula con $T=7.6005\times10^6$ s & $5.018662\times10^{-7}$ & $0.103518$ & $42.9804$ \\ \midrule
+Valor aceptado (efecto gravitoeléctrico) & -- & -- & $42.98$ \\ \bottomrule
+\end{tabular}
+\end{table}
+La pequeña diferencia de la última fila de cálculo ($-0.0013\arcsec$) se debe al redondeo del periodo dado en el enunciado. El valor aceptado ($42.9799\arcsec$ por siglo) proviene de ajustes con efemérides y difiere en $4\times10^{-5}$ en términos relativos de nuestro resultado, por usar valores redondeados de $a$, $e$ y $N$.
+
+\textbf{¿Es lo que se observa?} No: el avance total observado de $574.10\pm0.65\arcsec$ por siglo, medido respecto a un sistema inercial, es mucho mayor; la mayor parte, unos $532\arcsec$, la explican las perturbaciones newtonianas de los demás planetas y el resto ($\approx43\arcsec$) es el efecto relativista; la predicción total es $575.31\arcsec$ \cite{clemence,park} (Figura~\ref{fig:contrib}). (Nota: los $574\arcsec$ ya excluyen la precesión de los equinoccios, de unos $5000\arcsec$ por siglo, que es un efecto del sistema de referencia y no de la dinámica.)
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\textwidth]{figuras/fig10_contribuciones.png}
+\caption{Composición del avance del perihelio de Mercurio (valores de la literatura, \cite{clemence,park}); solo la parte relativista se obtiene del modelo de este trabajo.}\label{fig:contrib}
+\end{figure}
+
+%================ 7 ================
+\section{Verificación y validación}\label{sec:verif}
+Todas las comprobaciones se ejecutan con \texttt{precesion\_perihelio.py} (Apéndice~\ref{ap:codigo}); los resultados salen de ese script.
+
+\begin{table}[H]\centering\small
+\caption{Resumen de verificaciones.}\label{tab:verif}
+\begin{tabular}{p{6.3cm}p{6.6cm}c}\toprule
+Comprobación & Resultado & Estado \\ \midrule
+Ecuación de Binet (simbólica, \texttt{sympy}) & Residuo $=0$ & \checkmark \\
+Derivada de la energía de Schwarzschild $\Rightarrow$ \eqref{eq:modelo} & Residuo $=0$ & \checkmark \\
+Conservación de $E$: simbólica y numérica & $\dd E/\dd\varphi=0$; deriva $2.2\times10^{-13}$ en 415 órbitas & \checkmark \\
+Solución P--L satisface \eqref{eq:w} a $O(\varepsilon)$ y las condiciones iniciales & Residuo $=0$ a órdenes $\varepsilon^0,\varepsilon^1$ & \checkmark \\
+Orden del error P--L en $\varphi\in[0,10\pi]$ & Pendiente log--log $2.001$ (esperado 2) & \checkmark \\
+Frecuencia $\omega=(1-4\varepsilon)^{1/4}$ & Diferencia numérica--teórica $\le7.5\times10^{-12}$ ($\varepsilon=0.01,\dots,0.2$) & \checkmark \\
+Orden de RK4 propio & $3.94,\ 3.98,\ 3.99,\ 4.00,\ 4.00$ & \checkmark \\
+Cota de Picard (13 iteraciones) & Se cumple; error final $5\times10^{-13}$ & \checkmark \\
+Cota de Gronwall & Razón máxima $0.99\le1$ & \checkmark \\
+Criterio de existencia global (Teor.~\ref{thm:dico}) & 902/902 coincidencias, 0 discrepancias & \checkmark \\
+Avance de Mercurio: analítico vs.\ elíptico vs.\ numérico & Concuerdan a $1.5\times10^{-7}$ (relativo) & \checkmark \\
+Consistencia de datos & $T_{\mathrm{Kepler}}=87.968$ d (dato 87.969); $36525/87.969=415.20$ & \checkmark \\
+Venus y Tierra vs.\ literatura & $8.625\arcsec$ y $3.839\arcsec$ vs.\ $8.6247\arcsec$ y $3.8387\arcsec$ & \checkmark \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figuras/fig08_verificacion.png}
+\caption{(a) Error relativo de la fórmula de primer orden respecto a la exacta (crece como $\varepsilon$: es la corrección $O(\varepsilon^2)$). (b) Integración numérica frente a integral elíptica. (c) RK4 propio: convergencia de orden 4.}\label{fig:verif}
+\end{figure}
+
+%================ 8 ================
+\section{Conclusiones}
+\begin{enumerate}[leftmargin=*]
+\item La ecuación orbital relativista se reduce, con una escala natural, a $w''=-w+1+\varepsilon w^2$ con $\varepsilon=3GM/(c^2p)$; para Mercurio $\varepsilon\approx8\times10^{-8}$.
+\item El problema de valor inicial tiene solución única local (Picard--Lindelöf), solución máxima única, y una dicotomía exacta: es global y acotada si y solo si $w_0\le w_+$ y $E_0\le V(w_+)$; si no, explota en $\varphi$ finito (caída al centro). Mercurio cumple el criterio con un margen enorme.
+\item El avance del perihelio proviene de la ruptura de la resonancia 1:1 entre frecuencia radial y angular: $\omega=1-\varepsilon+O(\varepsilon^2)$, lo que da $\Delta\varphi=6\pi GM/(c^2a(1-e^2))$.
+\item Para Mercurio, $\Delta\varphi=0.1035\arcsec$ por órbita y $\mathbf{42.98\arcsec}$ por siglo, validado por cuatro métodos independientes y por la literatura.
+\item Limitaciones: partícula de prueba, Sol esférico y estático, sin perturbaciones planetarias, achatamiento solar ni Lense--Thirring, por lo que el modelo explica solo el $\approx7\%$ del avance total observado, pero justamente el exceso que la mecánica newtoniana no explicaba.
+\end{enumerate}
+
+\begin{thebibliography}{99}\small
+\bibitem{einstein} A. Einstein, Erklärung der Perihelbewegung des Merkur aus der allgemeinen Relativitätstheorie, \emph{Sitzungsber. Preuss. Akad. Wiss.} (1915) 831--839.
+\bibitem{leverrier} U. J. Le Verrier, Lettre à M. Faye sur la théorie de Mercure et sur le mouvement du périhélie de cette planète, \emph{Comptes Rendus} \textbf{49} (1859) 379--383.
+\bibitem{schwarzschild} K. Schwarzschild, Über das Gravitationsfeld eines Massenpunktes nach der Einsteinschen Theorie, \emph{Sitzungsber. Preuss. Akad. Wiss.} (1916) 189--196.
+\bibitem{clemence} G. M. Clemence, The relativity effect in planetary motions, \emph{Rev. Mod. Phys.} \textbf{19} (1947) 361--364.
+\bibitem{park} R. S. Park et al., Precession of Mercury's perihelion from ranging to the MESSENGER spacecraft, \emph{Astron. J.} \textbf{153} (2017) 121.
+\bibitem{weakfield} The weak field approximation of general relativity, retardation, and the problem of precession of the perihelion for Mercury, arXiv:2205.03228 (valores de Venus y la Tierra).
+\bibitem{tests} Tests of general relativity (entrada de enciclopedia), \url{https://en.wikipedia.org/wiki/Tests_of_general_relativity} (descomposición $532+43$, total $575.31$, observado $574.10\pm0.65$).
+\bibitem{cl} E. A. Coddington, N. Levinson, \emph{Theory of Ordinary Differential Equations}, McGraw--Hill, 1955.
+\bibitem{hsd} M. W. Hirsch, S. Smale, R. L. Devaney, \emph{Differential Equations, Dynamical Systems, and an Introduction to Chaos}, Academic Press.
+\bibitem{nayfeh} A. H. Nayfeh, \emph{Perturbation Methods}, Wiley, 1973.
+\bibitem{mtw} C. W. Misner, K. S. Thorne, J. A. Wheeler, \emph{Gravitation}, Freeman, 1973.
+\bibitem{dlmf} NIST Digital Library of Mathematical Functions, cap.~19 (integrales elípticas), \url{https://dlmf.nist.gov/19}.
+\end{thebibliography}
+
+\appendix
+\section{Código principal}\label{ap:codigo}
+El archivo completo \texttt{precesion\_perihelio.py} (entregado junto con este informe) genera todas las figuras y ejecuta todas las verificaciones. Se reproducen sus núcleos.
+\begin{lstlisting}
+# Ecuacion adimensional w'' = -w + 1 + alpha w^2  (y = (w, v))
+def rhs(alpha):
+    return lambda t, y: [y[1], -y[0] + 1.0 + alpha * y[0] ** 2]
+
+def integrar(alpha, e, phi_max, rtol=1e-12, atol=1e-14):
+    ev = lambda t, y: y[1]; ev.direction = -1      # maximo de w = perihelio
+    sol = solve_ivp(rhs(alpha), (0, phi_max), [1 + e, 0.0], method="DOP853",
+                    rtol=rtol, atol=atol, dense_output=True, events=ev)
+    return sol, np.array([t for t in sol.t_events[0] if t > 0.5])
+
+def rk4(alpha, y0, phi_end, n):                     # RK4 clasico propio
+    h = phi_end / n; w, v = y0
+    for _ in range(n):
+        a1, b1 = v, -w + 1 + alpha*w*w
+        w2, v2 = w + h/2*a1, v + h/2*b1; a2, b2 = v2, -w2 + 1 + alpha*w2*w2
+        w3, v3 = w + h/2*a2, v + h/2*b2; a3, b3 = v3, -w3 + 1 + alpha*w3*w3
+        w4, v4 = w + h*a3,   v + h*b3;   a4, b4 = v4, -w4 + 1 + alpha*w4*w4
+        w += h/6*(a1 + 2*a2 + 2*a3 + a4); v += h/6*(b1 + 2*b2 + 2*b3 + b4)
+    return w, v
+
+def delta_phi_exacto(alpha, e, dps=70):             # integral eliptica K(m)
+    mp.mp.dps = dps
+    al, wp = mp.mpf(alpha), 1 + mp.mpf(e); A3 = 2*al/3
+    q1 = -1 + A3*wp; q0 = 2 + q1*wp; D = q1**2 - 4*A3*q0
+    if D <= 0: return None
+    sD = mp.sqrt(D)
+    r1, r2, r3 = sorted([wp, 2*q0/(-q1 + sD), (-q1 + sD)/(2*A3)])
+    if wp == r3: return None
+    m = (r2 - r1)/(r3 - r1)
+    return float(4*mp.ellipk(m)/mp.sqrt(A3*(r3 - r1)) - 2*mp.pi)
+\end{lstlisting}
+\end{document}
