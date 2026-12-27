@@ -23,6 +23,9 @@ os.makedirs(OUT, exist_ok=True)
 RES = {}                      # resultados que se guardan en JSON
 LOG = []                      # líneas de la verificación
 
+if hasattr(sys.stdout, "reconfigure"):          # la consola de Windows no usa UTF-8 por defecto
+    sys.stdout.reconfigure(encoding="utf-8")
+
 def log(*a):
     s = " ".join(str(x) for x in a)
     print(s); LOG.append(s)
@@ -648,5 +651,5 @@ if __name__ == "__main__":
                      (fig05_existencia, (pts, a_star)), (fig06_acumulada, (k, Phi)), (fig07_dependencias, (pl,)),
                      (fig08_verificacion, (hs, errs)), (fig09_picard, (perr, pb, ph, diff, gron, d0)), (fig10_contribuciones, ()), (fig11_maximos, ())):
         f_(*args); log("figura generada:", f_.__name__)
-    with open("resultados.json", "w") as fh: json.dump(RES, fh, indent=2, default=float)
-    with open("verificacion.txt", "w") as fh: fh.write("\n".join(LOG))
+    with open("resultados.json", "w", encoding="utf-8") as fh: json.dump(RES, fh, indent=2, default=float)
+    with open("verificacion.txt", "w", encoding="utf-8") as fh: fh.write("\n".join(LOG))

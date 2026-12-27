@@ -19,7 +19,7 @@ Proyecto IV de Ecuaciones Diferenciales (111010C), Universidad del Valle, 2026-I
 ## Ejecutar
 
 ```bash
-pip install numpy scipy sympy mpmath matplotlib
+pip install -r requirements.txt
 python precesion_perihelio.py
 ```
 
